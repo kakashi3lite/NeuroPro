@@ -59,3 +59,36 @@ iOSInjectionProject/
 
 # macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+
+# Secrets and credentials (DO NOT COMMIT)
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+credentials.json
+secrets.json
+config.secret.swift
+.env
+.env.*
+
+# API Keys and tokens (DO NOT COMMIT)
+*_api_key.swift
+*_token.swift
+ApiKeys.swift
+Secrets.swift
+
+# Private notes
+NOTES.private.md
+TODO.private.md
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~
+
+# Archives
+*.zip
+*.tar.gz

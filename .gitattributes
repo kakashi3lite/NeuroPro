@@ -1,0 +1,68 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Swift source files
+*.swift text diff=swift
+
+# Metal shader files
+*.metal text diff=cpp
+
+# Markdown files
+*.md text diff=markdown
+
+# Xcode project files
+*.xcodeproj text
+*.xcworkspace text
+*.pbxproj text merge=union
+
+# Xcode user settings (should be in .gitignore)
+*.xcuserstate binary
+*.xcuserdatad binary
+
+# Documentation
+*.markdown text diff=markdown
+*.mdown text diff=markdown
+*.mkd text diff=markdown
+*.mkdn text diff=markdown
+*.mdwn text diff=markdown
+*.mdtxt text diff=markdown
+*.mdtext text diff=markdown
+
+# Scripts
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Configuration files
+.gitignore text
+.gitattributes text
+
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text
+
+# Archives
+*.zip binary
+*.tar binary
+*.gz binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+
+# Video
+*.mp4 binary
+*.mov binary
+
+# Audio
+*.mp3 binary
+*.wav binary
+*.m4a binary
+
+# Linguist language override for accurate GitHub language statistics
+*.metal linguist-language=Metal
+*.pbxproj linguist-generated=true
+project.pbxproj merge=union
