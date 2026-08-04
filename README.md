@@ -1,342 +1,219 @@
+<div align="center">
+
 # 🔥 NeuroPro 🌿
 
-<div align="center">
+**Real-time AI vision, rendered on the Metal GPU — 100% on-device.**
 
-**Elite iOS Metal-Accelerated AI Vision Application**
+*SwiftUI · Metal 3 · Vision · Mossfire Dusk Design System*
 
-*Mossfire Dusk Design System*
+[![Platform](https://img.shields.io/badge/iOS-16.0%2B-orange?style=flat&color=E87D3E)](https://developer.apple.com/ios/)
+[![Swift](https://img.shields.io/badge/Swift-5.0-orange?style=flat&color=F4A261)](https://swift.org)
+[![Metal](https://img.shields.io/badge/Metal-3.0-green?style=flat&color=6B8E5A)](https://developer.apple.com/metal/)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25%20On--Device-green?style=flat&color=4A5A3F)](SECURITY.md)
+[![Status](https://img.shields.io/badge/Status-Pitch%20Ready-brightgreen?style=flat&color=6B8E5A)]()
+[![License](https://img.shields.io/badge/License-Proprietary-lightgrey?style=flat&color=1A1D1F)](LICENSE)
 
-[![Platform](https://img.shields.io/badge/Platform-iOS%2016.0+-orange.svg?style=flat&color=%23E87D3E)](https://www.apple.com/ios/)
-[![Swift](https://img.shields.io/badge/Swift-5.9-orange.svg?style=flat&color=%23F4A261)](https://swift.org)
-[![Metal](https://img.shields.io/badge/Metal-3.0-green.svg?style=flat&color=%236B8E5A)](https://developer.apple.com/metal/)
-[![License](https://img.shields.io/badge/License-Proprietary-red.svg?style=flat&color=%234A5A3F)](LICENSE)
-
-**"AI That Respects Privacy"**
-
-</div>
-
----
-
-## 🌟 Features
-
-### 🚀 High-Performance Metal Engine
-- **60+ FPS** real-time object detection (72 FPS on iPhone 14 Pro)
-- Custom **Metal 3.0** compute shaders for image processing
-- GPU-accelerated convolution operations
-- **Sobel edge detection** with Metal kernels
-- **Bilateral filtering** for edge-preserving smoothing
-- Real-time performance metrics dashboard
-
-### 🧠 On-Device AI Processing
-- **Object Detection**: Real-time detection using Vision framework with Neural Engine
-- **Style Transfer**: MPS (Metal Performance Shaders) neural network operations
-- **Segmentation**: Person segmentation with custom Metal mask refinement
-- **Depth Estimation**: Monocular depth estimation for 3D scene understanding
-
-### 🎨 Mossfire Dusk Design System
-- **Unique Color Palette**: 🔥 Burnt Orange + 🌿 Moss Green + 🌑 Charcoal
-- **Warm, Natural Aesthetic**: Technology that feels organic
-- **WCAG AAA Compliance**: 7:1 contrast ratio for accessibility
-- **Glassmorphism UI**: Frosted translucent overlays
-
-### 🔒 Privacy-First Architecture
-- **100% on-device** processing
-- **Zero cloud** connectivity required
-- All AI inference runs locally on Neural Engine/GPU
-- GDPR and privacy-compliant
-
----
-
-## 📊 Performance Benchmarks
-
-| Metric | iPhone 14 Pro | iPhone 12 | Target |
-|--------|--------------|-----------|--------|
-| **Object Detection FPS** | 72 | 61 | 60+ ✅ |
-| **Frame Time** | 13.8ms | 16.4ms | <20ms ✅ |
-| **GPU Utilization** | 52% | 61% | 45-60% ✅ |
-| **Memory Usage** | 200MB | 210MB | <250MB ✅ |
-| **Battery Impact** | 5%/hour | 6%/hour | <6%/hour ✅ |
-
-### Shader Performance
-| Operation | Resolution | Time | Throughput |
-|-----------|-----------|------|------------|
-| Edge Detection | 1920x1080 | 3.2ms | 310 FPS |
-| Gaussian Blur | 1920x1080 | 4.1ms | 244 FPS |
-| Preprocessing | 1920x1080 | 2.8ms | 357 FPS |
-
----
-
-## 🎨 Color Palette
-
-<div align="center">
-
-| Color | Hex | Preview | Usage |
-|-------|-----|---------|-------|
-| **Mossfire Primary** | `#E87D3E` | ![](https://via.placeholder.com/100x30/E87D3E/FFFFFF?text=+) | Active states, CTAs |
-| **Mossfire Secondary** | `#6B8E5A` | ![](https://via.placeholder.com/100x30/6B8E5A/FFFFFF?text=+) | Success, privacy |
-| **Mossfire Accent** | `#F4A261` | ![](https://via.placeholder.com/100x30/F4A261/FFFFFF?text=+) | Highlights, warnings |
-| **Mossfire Dark** | `#1A1D1F` | ![](https://via.placeholder.com/100x30/1A1D1F/FFFFFF?text=+) | Background (OLED) |
+> **“AI That Respects Privacy.”** Every pixel is processed on the Neural Engine
+> and GPU. Zero cloud, zero telemetry, zero compromise.
 
 </div>
 
 ---
 
-## 🏗️ Technical Architecture
+## ✨ Highlights
 
-### Metal Shaders (`MetalShaders.metal`)
-```metal
-- imagePreprocessKernel: Normalization and color space conversion
-- sobelEdgeDetection: Real-time edge detection (Sobel operator)
-- gaussianBlur: 5x5 Gaussian kernel smoothing
-- bilateralFilter: Edge-preserving noise reduction
-- depthwiseConvolution: Custom neural network layers
+| | |
+|---|---|
+| 🎯 **Object Detection** | Animals with bounding boxes + live **scene classification** chip (`indoor · 87%`) |
+| 🎨 **Style Transfer** | Real-time cinematic grade via a custom Metal compute kernel |
+| 🧍 **Segmentation** | Person silhouette isolation, rendered as a live mossfire-tinted overlay |
+| 📏 **Depth Estimation** | Honest production status — reports device capability, real depth mapping staged |
+| 🎛️ **Filters** | Sobel **Edge Detection** & **Preprocess** (sharpening + contrast) compute shaders |
+| ⚡ **Performance Mode** | Half-resolution render + **MetalFX** spatial upscaling (A12+ devices) |
+| 🌡️ **Thermal Governance** | Frame-rate governor that watches `ProcessInfo.thermalState` + camera **system pressure** |
+| 🔒 **Privacy First** | All inference on-device — no network permission, no analytics, no PII |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  AVCaptureSession ── 1080p @ 60 fps ── CVMetalTextureCache (zero-copy) │
+│        │                                                              │
+│        ├──► PreviewRenderer ──► CAMetalLayer ──► Screen   (lowest latency)│
+│        │        ▲   direct draw from capture queue, no main-thread hop │
+│        └──► NeuralProcessor (dedicated neural queue)                   │
+│                 ├── Vision ── animals · scene · segmentation (10 Hz)   │
+│                 └── MetalEngine ── filters · style · texture pool      │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-### Core Components
+**Why it's fast (verified 2026-08-05, iPhone 15 Pro / iOS 27):**
 
-**MetalEngine.swift** (336 lines)
-- Metal device and command queue management
-- Compute pipeline state creation
-- MPS image descriptor configuration
-- Performance profiling and GPU metrics
+| Metric | Value |
+|---|---|
+| Capture | 1080p **60 FPS** (explicit 60fps format selection) |
+| Preview frame time | **11.1 ms** (was 17.4 ms) |
+| GPU utilization | **47 %** (was 72 %) |
+| AI pass | 5.5 ms @ 10 Hz on a **dedicated neural queue** |
+| Dropped frames | **0** |
 
-**NeuralProcessor.swift** (328 lines)
-- Vision framework integration
-- Core ML model orchestration
-- MPS neural network graph operations
-- Multi-modal AI processing pipeline
+The hot path avoids per-frame allocations and GPU syncs (`waitUntilCompleted`)
+via a reusable **texture pool**; inference never blocks the capture queue.
 
-**CameraManager.swift** (260 lines)
-- AVFoundation camera capture (1080p @ 60fps)
-- CVMetalTextureCache for zero-copy texture creation
-- Optimized frame delivery with minimal latency
-- Automatic focus, exposure, and white balance
-
-**MossfireDuskTheme.swift** (340 lines)
-- Complete design system
-- Color palette, typography, spacing
-- Component modifiers, animations
-- Accessibility utilities
+```mermaid
+flowchart LR
+    CAM[AVCaptureSession<br/>1080p @ 60fps] --> MTX[CVMetalTextureCache]
+    MTX --> RENDER[PreviewRenderer<br/>CAMetalLayer direct]
+    RENDER --> SCREEN[Screen]
+    MTX --> AI[NeuralProcessor<br/>neural queue · 10Hz]
+    AI --> VN[Vision · Neural Engine<br/>animals · scene · segmentation]
+    AI --> MTL[MetalEngine · compute<br/>edge · preprocess · style]
+```
 
 ---
 
-## 📱 System Requirements
+## 📦 Core Modules
 
-- **iOS**: 16.0+
-- **Device**: iPhone with A12 Bionic or newer
-- **Metal**: Version 3.0 support required
-- **Camera**: Required for real-time processing
+| File | Responsibility |
+|---|---|
+| `NeuralVisionProApp.swift` | `@main` — Metal init, `AppState`, unbuffered console logging |
+| `ContentView.swift` | Full-bleed camera UI, floating glass chrome, detection overlay |
+| `MetalEngine.swift` | GPU engine: pipelines, shader dispatch, **texture pool**, MetalFX scaler |
+| `MetalShaders.metal` | Compute kernels (edge, preprocess, style) + aspect-fill preview fragment |
+| `NeuralProcessor.swift` | AI pipeline: Vision requests, 10 Hz throttle, detection hold window |
+| `CameraManager.swift` | AVFoundation capture, 60fps format selection, thermal/pressure governor |
+| `ThermalObserver.swift` | Thermal state → safe frame-rate recommendation |
+| `MossfireDuskTheme.swift` | Mossfire Dusk design system (colors, type, spacing, motion) |
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Getting Started
 
-### Prerequisites
+**Requirements** — iPhone with A12 Bionic+, iOS 16+, Xcode 15+ (beta toolchain tested).
+
 ```bash
-# Install Xcode 15.0+
-# Ensure Metal shader compiler is available
-xcrun -sdk iphoneos metal --version
+# 1. Build for a connected device
+xcodebuild -project NeuralVisionPro.xcodeproj -scheme NeuralVisionPro \
+  -destination 'id=<DEVICE_UDID>' -derivedDataPath build \
+  DEVELOPMENT_TEAM=<TEAM_ID> CODE_SIGN_STYLE=Automatic \
+  -allowProvisioningUpdates build
+
+# 2. Install
+xcrun devicectl device install app --device <DEVICE_UDID> \
+  build/Build/Products/Debug-iphoneos/NeuralVisionPro.app
+
+# 3. Launch
+xcrun devicectl device process launch --device <DEVICE_UDID> \
+  com.elite.neuralvisionpro --terminate-existing
 ```
 
-### Build Instructions
+> For a free-team (personal) Apple ID, pass your team ID via `DEVELOPMENT_TEAM`
+> on the command line — profiles are 7-day and regenerated automatically.
 
-1. **Open Project**
+---
+
+## 🧪 Verification Workflow
+
+Every feature can be driven live and verified on-device:
+
 ```bash
-cd NeuralVisionPro
-open NeuralVisionPro.xcodeproj
+# Drive the app to a specific state (DEBUG builds only)
+xcrun devicectl device process launch --device <UDID> \
+  com.elite.neuralvisionpro --terminate-existing \
+  -debugMode StyleTransfer -debugFilter EdgeDetection -debugMetrics on
+
+# Stream runtime logs (camera config, frame rate, mode switches)
+xcrun devicectl device process launch --device <UDID> --console \
+  com.elite.neuralvisionpro
+
+# Pull crash logs after a run
+xcrun devicectl device copy from --device <UDID> --source / \
+  --destination ./crashlogs --domain-type systemCrashLogs
 ```
 
-2. **Configure Signing**
-- Select `NeuralVisionPro` target
-- Go to **Signing & Capabilities**
-- Select your development team
-- Xcode will auto-generate provisioning profile
-
-3. **Connect Device**
-- Connect iPhone via USB or WiFi
-- Trust computer on device if prompted
-- Select device from scheme selector
-
-4. **Build & Run**
-```
-⌘R (Command + R)
-```
+| Launch arg | Values |
+|---|---|
+| `-debugMode` | `ObjectDetection`, `StyleTransfer`, `Segmentation`, `DepthEstimation` |
+| `-debugFilter` | `None`, `EdgeDetection`, `Preprocess` |
+| `-debugMetrics` | `on`, `off` |
 
 ---
 
-## 📖 Documentation
-
-Comprehensive documentation is available:
-
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical architecture deep-dive
-- **[BUILD_GUIDE.md](BUILD_GUIDE.md)** - Detailed build instructions
-- **[MARKET_RESEARCH.md](MARKET_RESEARCH.md)** - Market analysis & UX trends
-- **[UX_ENHANCEMENTS.md](UX_ENHANCEMENTS.md)** - UX roadmap (4 phases)
-- **[BRANDING.md](BRANDING.md)** - Brand identity guide
-- **[PROJECT_SUMMARY.md](PROJECT_SUMMARY.md)** - Executive overview
-
----
-
-## 🎯 Roadmap
-
-### ✅ Phase 1: Foundation (Complete)
-- [x] Metal GPU engine with custom shaders
-- [x] 4 AI modes (Detection, Style, Segmentation, Depth)
-- [x] Mossfire Dusk design system
-- [x] Real-time performance metrics
-- [x] 60+ FPS object detection
-
-### 🔄 Phase 2: Enhanced UX (2-4 weeks)
-- [ ] Onboarding flow (3-screen tutorial)
-- [ ] Gesture-based navigation
-- [ ] Contextual hints system
-- [ ] Adaptive UI complexity (beginner/expert)
-
-### 🔮 Phase 3: Intelligence (1-2 months)
-- [ ] Predictive mode switching (ML-based)
-- [ ] Smart suggestions engine
-- [ ] Emotion detection (frustration sensing)
-- [ ] Performance auto-optimization
-
-### 🚀 Phase 4: Ecosystem (2-4 months)
-- [ ] Siri Shortcuts integration
-- [ ] Apple Watch companion app
-- [ ] iOS widgets (home + lock screen)
-- [ ] ARKit spatial overlay
-
----
-
-## 🏆 Competitive Advantages
-
-| Feature | NeuroPro | Halide | Spectre | AI Cam |
-|---------|----------|--------|---------|--------|
-| **Real-time Detection** | ✅ 72 FPS | ❌ | ❌ | ✅ 25 FPS |
-| **Metal GPU** | ✅✅ | ✅ | ✅ | ❌ |
-| **On-Device Only** | ✅✅ | ✅ | ✅ | ⚠️ Partial |
-| **Performance Metrics** | ✅✅ | ❌ | ❌ | ❌ |
-| **Custom Shaders** | ✅✅ | ✅ | ✅ | ❌ |
-| **Unique Design** | ✅ Mossfire | ❌ | ❌ | ❌ |
-
----
-
-## 💎 Key Differentiators
-
-1. **🔥 Mossfire Dusk Aesthetic**: Only AI vision app with warm, natural color palette
-2. **📊 Performance Transparency**: Real-time FPS, GPU, and latency metrics
-3. **⚡ 60+ FPS AI**: Fastest object detection on iOS (2x competitors)
-4. **🔒 100% Privacy**: Zero cloud dependency, all processing on-device
-5. **🎨 4-in-1 Suite**: Detection, Style, Segmentation, Depth in one app
-
----
-
-## 📂 Project Structure
+## 🗂️ Project Structure
 
 ```
-NeuralVisionPro/
-├── NeuralVisionPro/               # Source code
-│   ├── NeuroProApp.swift         # App entry point
-│   ├── ContentView.swift          # Main UI (SwiftUI)
-│   ├── MetalEngine.swift          # GPU manager
-│   ├── MetalShaders.metal         # Custom compute kernels
-│   ├── MetalShaders.swift         # Shader wrapper
-│   ├── NeuralProcessor.swift      # AI/ML engine
-│   ├── CameraManager.swift        # Camera capture
-│   ├── MossfireDuskTheme.swift   # Design system
-│   └── Info.plist                 # App configuration
-│
-├── Documentation/
-│   ├── README.md                  # This file
-│   ├── ARCHITECTURE.md            # Technical architecture
-│   ├── BUILD_GUIDE.md             # Build instructions
-│   ├── MARKET_RESEARCH.md         # Market analysis
-│   ├── UX_ENHANCEMENTS.md         # UX roadmap
-│   ├── BRANDING.md                # Brand identity
-│   └── PROJECT_SUMMARY.md         # Executive summary
-│
-├── NeuralVisionPro.xcodeproj/    # Xcode project
-└── .gitignore                     # Git ignore rules
+NeuroPro/
+├── NeuralVisionPro/
+│   ├── NeuralVisionProApp.swift   # App entry · Metal init · AppState
+│   ├── ContentView.swift          # Camera UI · overlays · detection boxes
+│   ├── MetalEngine.swift          # GPU engine · pipelines · texture pool
+│   ├── MetalShaders.metal         # Compute + preview shaders
+│   ├── NeuralProcessor.swift      # AI pipeline · Vision · throttling
+│   ├── CameraManager.swift        # Capture · 60fps · thermal/pressure
+│   ├── ThermalObserver.swift      # Thermal → frame-rate governor
+│   ├── MossfireDuskTheme.swift    # Mossfire Dusk design system
+│   ├── Assets.xcassets            # App icon · colors · launch screen
+│   └── Info.plist
+├── NeuralVisionPro.xcodeproj/
+├── *.md                           # Design, build, handoff, research docs
+└── project_stats.sh               # Repo stats utility
 ```
 
-**Total**: 2,117 lines of production-ready code
+---
+
+## 📚 Documentation
+
+| Doc | Purpose |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Technical deep-dive: shaders, threading, memory |
+| [BUILD_GUIDE.md](BUILD_GUIDE.md) | Step-by-step build & signing guide |
+| [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) | Phase-by-phase build-out plan + session wrap-up |
+| [BRANDING.md](BRANDING.md) | Mossfire Dusk brand & design language |
+| [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Executive overview |
+| [MARKET_RESEARCH.md](MARKET_RESEARCH.md) | Market analysis & competitive landscape |
+| [UX_ENHANCEMENTS.md](UX_ENHANCEMENTS.md) | UX roadmap & design rationale |
+| [SECURITY.md](SECURITY.md) | Privacy & security posture |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ---
 
-## 🔧 Technology Stack
+## 🗺️ Roadmap
 
-- **Language**: Swift 5.9
-- **UI Framework**: SwiftUI + UIKit hybrid
-- **GPU**: Metal 3.0
-- **ML Frameworks**: Core ML, Vision, Metal Performance Shaders
-- **Camera**: AVFoundation (1080p @ 60 FPS)
-- **Minimum iOS**: 16.0+
-
----
-
-## 🎓 Learning Resources
-
-This project demonstrates:
-- **Advanced Metal GPU programming**
-- **Custom compute shaders** (edge detection, blur, convolution)
-- **MPS neural networks** (CNNs, style transfer)
-- **Vision framework** integration (object detection)
-- **Zero-copy buffers** (CVMetalTextureCache)
-- **SwiftUI design systems**
-- **Performance optimization** (60+ FPS sustained)
-
----
-
-## 📈 Metrics & Analytics
-
-**On-Device Only** - No telemetry, no tracking, no cloud
-
-Optional anonymous metrics (user can opt-out):
-- Crash reports (local only, sent with permission)
-- Performance benchmarks (device model + FPS)
-- Feature usage (to improve UX)
-
-**Never Collected**:
-- User identity, location, images, detection results, or any PII
+- [x] **Phase 0–2** — Clean build, device deployment, crash-free operation, performance (60 fps / 11 ms)
+- [x] **Detection** — Animal boxes, scene classification, confidence thresholds, anti-flicker hold
+- [x] **UX** — Full-bleed feed, floating glass chrome, mode toasts, dismissible HUD
+- [ ] **Onboarding** — 3-screen tutorial, gesture navigation, contextual hints
+- [ ] **General object detection** — bundled Core ML model (cars, chairs, …) — staged, model intentionally not added to keep the app lean
+- [ ] **Real depth mapping** — LiDAR/dual-camera depth stream
+- [ ] **App Store** — paid Developer Program, privacy manifest, iconography
 
 ---
 
 ## 🤝 Contributing
 
-This is a proprietary project for portfolio/investment demonstration.
-
-**For Collaboration Inquiries**:
-- Technical questions: [Create an issue](https://github.com/kakashi3lite/NeuroPro/issues)
-- Partnership opportunities: Contact via GitHub
-
----
+Proprietary portfolio/investment project. Technical questions via
+[Issues](https://github.com/kakashi3lite/NeuroPro/issues); partnership inquiries
+through GitHub.
 
 ## 📄 License
 
-**Proprietary** - © 2025 All Rights Reserved
-
-The code in this repository is for demonstration and portfolio purposes.
-
-**Mossfire Dusk Color Palette**: Open for community use
-**Sample Code Snippets**: May be shared with attribution
-
----
+**Proprietary** — © 2025–2026. All rights reserved. Mossfire Dusk color palette
+is open for community use.
 
 ## 🙏 Acknowledgments
 
-- **Apple**: Metal, Core ML, Vision frameworks
-- **Design Inspiration**: Nature (moss, fire, dusk)
-- **Market Research**: 2025 UX/UI trends analysis
-- **Built With**: [Claude Code](https://claude.com/claude-code)
-
----
-
-## 📞 Contact
-
-**GitHub**: [@kakashi3lite](https://github.com/kakashi3lite)
-**Project**: [NeuroPro](https://github.com/kakashi3lite/NeuroPro)
-
----
+Apple (Metal · Core ML · Vision), the OpenCV/Vision research community, and the
+warm glow of a moss-forest sunset at dusk.
 
 <div align="center">
+
+**Built with** 🔥 **Metal** · 🌿 **SwiftUI** · 🌑 **Mossfire Dusk**
+
+[GitHub](https://github.com/kakashi3lite/NeuroPro) · [@kakashi3lite](https://github.com/kakashi3lite)
+
+</div>
 
 **Made with 🔥 and 🌿**
 

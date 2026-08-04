@@ -96,8 +96,9 @@ kernel void gaussianBlur(
         return;
     }
 
-    // Gaussian kernel (5x5)
-    const float kernel[5][5] = {
+    // Gaussian kernel (5x5) — named gaussianKernel because `kernel` is a
+    // reserved keyword in Metal Shading Language.
+    const float gaussianKernel[5][5] = {
         {1.0/273, 4.0/273, 7.0/273, 4.0/273, 1.0/273},
         {4.0/273, 16.0/273, 26.0/273, 16.0/273, 4.0/273},
         {7.0/273, 26.0/273, 41.0/273, 26.0/273, 7.0/273},
@@ -116,7 +117,7 @@ kernel void gaussianBlur(
             samplePos.y = clamp(samplePos.y, 0u, inputTexture.get_height() - 1);
 
             float4 sample = inputTexture.read(samplePos);
-            color += sample * kernel[dy + 2][dx + 2];
+            color += sample * gaussianKernel[dy + 2][dx + 2];
         }
     }
 
@@ -242,4 +243,125 @@ kernel void computeHistogram(
 
     uint bin = uint(clamp(luminance, 0.0, 1.0) * 255.0);
     atomic_fetch_add_explicit(&histogram[bin], 1, memory_order_relaxed);
+}
+
+/// Bilinear downsample — used by the MetalFX performance pipeline to render
+/// filters at reduced resolution before upscaling.
+/// Input may be any supported format (e.g. BGRA8); output is typically RGBA16F.
+/// This kernel intentionally does NOT use `kernel` as an identifier (reserved
+/// keyword in Metal Shading Language).
+kernel void bilinearDownsample(
+    texture2d<float, access::read> inputTexture [[texture(0)]],
+    texture2d<float, access::write> outputTexture [[texture(1)]],
+    uint2 gid [[thread_position_in_grid]]
+) {
+    const uint outWidth = outputTexture.get_width();
+    const uint outHeight = outputTexture.get_height();
+    if (gid.x >= outWidth || gid.y >= outHeight) {
+        return;
+    }
+
+    const uint inWidth = inputTexture.get_width();
+    const uint inHeight = inputTexture.get_height();
+
+    // Map the output pixel center to source coordinates.
+    float2 src = (float2(gid) + 0.5) * (float2(inWidth, inHeight) / float2(outWidth, outHeight)) - 0.5;
+    int2 base = int2(floor(src));
+    float2 frac = src - float2(base);
+
+    const int2 minCoord = int2(0, 0);
+    const int2 maxCoord = int2(int(inWidth) - 1, int(inHeight) - 1);
+
+    uint2 p00 = uint2(clamp(base, minCoord, maxCoord));
+    uint2 p10 = uint2(clamp(base + int2(1, 0), minCoord, maxCoord));
+    uint2 p01 = uint2(clamp(base + int2(0, 1), minCoord, maxCoord));
+    uint2 p11 = uint2(clamp(base + int2(1, 1), minCoord, maxCoord));
+
+    float4 c00 = inputTexture.read(p00);
+    float4 c10 = inputTexture.read(p10);
+    float4 c01 = inputTexture.read(p01);
+    float4 c11 = inputTexture.read(p11);
+
+    float4 top = mix(c00, c10, frac.x);
+    float4 bottom = mix(c01, c11, frac.x);
+    outputTexture.write(mix(top, bottom, frac.y), gid);
+}
+
+// MARK: - Preview Rendering (fullscreen quad)
+
+struct PreviewVertexOut {
+    float4 position [[position]];
+    float2 uv;
+};
+
+/// Fullscreen triangle (3 vertices) for efficient preview rendering.
+vertex PreviewVertexOut previewVertex(uint vid [[vertex_id]]) {
+    float2 uv = float2(float((vid << 1) & 2), float(vid & 2));
+    PreviewVertexOut out;
+    out.position = float4(uv * 2.0 - 1.0, 0.0, 1.0);
+    // Flip V so the texture samples top-down like the display.
+    out.uv = float2(uv.x, 1.0 - uv.y);
+    return out;
+}
+
+/// Samples the camera/processed texture with aspect-fill (crop) so the feed
+/// covers the viewport without distortion.
+fragment float4 previewFragment(
+    PreviewVertexOut in [[stage_in]],
+    texture2d<float> previewTexture [[texture(0)]],
+    texture2d<float> overlayTexture [[texture(1)]],
+    constant float2 &viewportSize [[buffer(0)]],
+    constant float2 &textureSize [[buffer(1)]],
+    constant float4 &overlayColor [[buffer(2)]],
+    constant float &overlayOpacity [[buffer(3)]]
+) {
+    constexpr sampler previewSampler(mag_filter::linear, min_filter::linear);
+
+    float textureAspect = textureSize.x / max(textureSize.y, 1.0);
+    float viewportAspect = viewportSize.x / max(viewportSize.y, 1.0);
+    // Aspect-fill: crop the larger relative dimension.
+    float2 scale = (textureAspect > viewportAspect)
+        ? float2(viewportAspect / textureAspect, 1.0)
+        : float2(1.0, textureAspect / viewportAspect);
+    float2 uv = (in.uv - 0.5) * scale + 0.5;
+
+    float4 base = previewTexture.sample(previewSampler, uv);
+    // Optional mask overlay (e.g. person-segmentation silhouette). The mask is
+    // grayscale; multiplied by opacity (0 → no-op).
+    float mask = overlayTexture.sample(previewSampler, uv).r;
+    return mix(base, overlayColor, saturate(mask * overlayOpacity));
+}
+
+/// Lightweight on-device "style transfer": warm color grade + subtle sharpen.
+/// Replaces the previous per-frame MPSCNNConvolution path, which aborted on
+/// device via MTLReportFailure (SIGABRT).
+/// NOTE: `kernel` is reserved in MSL — local arrays must not use that name.
+kernel void styleTransferKernel(
+    texture2d<float, access::read> inputTexture [[texture(0)]],
+    texture2d<float, access::write> outputTexture [[texture(1)]],
+    uint2 gid [[thread_position_in_grid]]
+) {
+    if (gid.x >= inputTexture.get_width() || gid.y >= inputTexture.get_height()) {
+        return;
+    }
+
+    // 3x3 sharpen
+    const float sharpenW[3][3] = {
+        {0.0, -1.0, 0.0},
+        {-1.0, 5.0, -1.0},
+        {0.0, -1.0, 0.0}
+    };
+    float3 acc = float3(0.0);
+    const int2 minCoord = int2(0, 0);
+    const int2 maxCoord = int2(int(inputTexture.get_width()) - 1, int(inputTexture.get_height()) - 1);
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            uint2 sp = uint2(clamp(int2(gid) + int2(dx, dy), minCoord, maxCoord));
+            acc += inputTexture.read(sp).rgb * sharpenW[dy + 1][dx + 1];
+        }
+    }
+
+    // Warm film grade
+    float3 warm = float3(1.03, 0.99, 0.90);
+    outputTexture.write(float4(saturate(acc * warm), 1.0), gid);
 }

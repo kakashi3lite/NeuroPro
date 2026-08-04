@@ -9,40 +9,155 @@ import Foundation
 import AVFoundation
 import CoreVideo
 import Metal
+import Combine
 
 class CameraManager: NSObject, ObservableObject {
-    @Published var previewLayer: AVCaptureVideoPreviewLayer?
     @Published var isRunning = false
-    @Published var currentTexture: MTLTexture?
+    @Published var thermalState: ProcessInfo.ThermalState = .nominal
+    @Published var systemPressureLevel: AVCaptureDevice.SystemPressureState.Level = .nominal
 
     private let captureSession = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "com.neuralvision.camera", qos: .userInteractive)
 
     private var videoOutput: AVCaptureVideoDataOutput?
     private var textureCache: CVMetalTextureCache?
+    private var activeCameraDevice: AVCaptureDevice?
 
     private let metalEngine = MetalEngine.shared
+    private let thermalObserver = ThermalObserver()
+    private var cancellables = Set<AnyCancellable>()
+    private var pressureObservation: NSKeyValueObservation?
 
     var onFrameCaptured: ((CVPixelBuffer, MTLTexture?) -> Void)?
+    /// Set by MetalPreviewView; renders each frame at capture rate (low latency).
+    var previewRenderer: PreviewRenderer?
 
     override init() {
         super.init()
-        setupTextureCache()
+        observeThermalState()
+    }
+
+    deinit {
+        pressureObservation?.invalidate()
     }
 
     // MARK: - Setup
 
-    private func setupTextureCache() {
+    /// Creates the Metal texture cache lazily. Requires `MetalEngine.device`,
+    /// which only exists after `MetalEngine.initialize()`. Previously this ran
+    /// in `init()` before the engine was initialized, so the cache was never
+    /// created and every frame silently skipped Metal texture creation.
+    private func ensureTextureCache() -> Bool {
+        guard let device = metalEngine.device else {
+            print("⚠️ MetalEngine not initialized yet; deferring texture cache")
+            return false
+        }
+        if textureCache != nil { return true }
+
+        var cache: CVMetalTextureCache?
         guard CVMetalTextureCacheCreate(
             kCFAllocatorDefault,
             nil,
-            metalEngine.device,
+            device,
             nil,
-            &textureCache
-        ) == kCVReturnSuccess else {
+            &cache
+        ) == kCVReturnSuccess, let cache = cache else {
             print("❌ Failed to create Metal texture cache")
-            return
+            return false
         }
+        textureCache = cache
+        return true
+    }
+
+    // MARK: - Thermal Management
+
+    private func observeThermalState() {
+        thermalObserver.$recommendedFPS
+            .dropFirst()
+            .receive(on: sessionQueue)
+            .sink { [weak self] fps in
+                self?.applyFrameRate(fps)
+            }
+            .store(in: &cancellables)
+
+        thermalObserver.$thermalState
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.thermalState = state
+            }
+            .store(in: &cancellables)
+    }
+
+    /// Maps camera system pressure to a safe frame rate and combines it with the
+    /// thermal recommendation (most conservative wins).
+    private func handleSystemPressure(_ state: AVCaptureDevice.SystemPressureState) {
+        // `Level` is a typed-enum struct (not a Swift enum), so use equality checks.
+        let pressureFPS: Int
+        if state.level == .nominal || state.level == .fair {
+            pressureFPS = 60
+        } else if state.level == .serious {
+            pressureFPS = 30
+        } else if state.level == .critical {
+            pressureFPS = 15
+        } else if state.level == .shutdown {
+            pressureFPS = 15
+        } else {
+            pressureFPS = 60
+        }
+
+        let effectiveFPS = min(pressureFPS, thermalObserver.recommendedFPS)
+
+        sessionQueue.async { [weak self] in
+            self?.applyFrameRate(effectiveFPS)
+        }
+
+        DispatchQueue.main.async {
+            self.systemPressureLevel = state.level
+        }
+
+        if state.level == .critical || state.level == .shutdown {
+            print("⚠️ Camera system pressure \(state.level) — throttled to \(effectiveFPS) FPS")
+        }
+    }
+
+    /// Applies a target frame rate to the active camera device (thermal/pressure
+    /// throttling). The target is CLAMPED to the device's supported ranges —
+    /// `setActiveVideoMinFrameDuration:` raises an uncaught ObjC exception for
+    /// unsupported durations, which Swift cannot catch. (This was the device
+    /// crash: 60 FPS requested on a format capped at 30 FPS.)
+    /// Runs on `sessionQueue`, which is also where the device is configured.
+    private func applyFrameRate(_ fps: Int) {
+        guard let device = activeCameraDevice,
+              let clamped = clampedFrameRate(Double(max(fps, 1)), on: device) else { return }
+        let timescale = Int32(clamped.rounded())
+        let duration = CMTime(value: 1, timescale: timescale)
+
+        do {
+            try device.lockForConfiguration()
+            device.activeVideoMinFrameDuration = duration
+            device.activeVideoMaxFrameDuration = duration
+            device.unlockForConfiguration()
+            print("🎛️ Camera frame rate → \(Int(clamped)) FPS")
+        } catch {
+            print("❌ Failed to adjust camera frame rate: \(error)")
+        }
+    }
+
+    /// Clamps a target frame rate to the frame-rate ranges the active format
+    /// supports. Returns nil when the format exposes no ranges.
+    private func clampedFrameRate(_ targetFPS: Double, on device: AVCaptureDevice) -> Double? {
+        let ranges = device.activeFormat.videoSupportedFrameRateRanges
+        guard !ranges.isEmpty else { return nil }
+
+        // Prefer a range that directly contains the target.
+        if ranges.contains(where: {
+            targetFPS >= Double($0.minFrameRate) && targetFPS <= Double($0.maxFrameRate)
+        }) {
+            return targetFPS
+        }
+        // Otherwise clamp to the widest range's bounds.
+        guard let widest = ranges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else { return nil }
+        return min(max(targetFPS, Double(widest.minFrameRate)), Double(widest.maxFrameRate))
     }
 
     func setupCamera() {
@@ -71,6 +186,19 @@ class CameraManager: NSObject, ObservableObject {
         }
 
         captureSession.addInput(input)
+        activeCameraDevice = camera
+
+        // Monitor camera system pressure — Apple's recommended signal for
+        // capture frame-rate throttling (KVO on systemPressureState, iOS 11.1+).
+        pressureObservation = camera.observe(\.systemPressureState, options: [.initial, .new]) {
+            [weak self] device, _ in
+            self?.handleSystemPressure(device.systemPressureState)
+        }
+
+        // Pick a 60fps-capable format BEFORE tuning settings — the session
+        // preset alone selects 1080p30, which silently clamps our 60fps target
+        // down to 30.
+        selectBestFormat(for: camera)
 
         // Configure camera for best performance
         configureCameraSettings(camera)
@@ -97,18 +225,17 @@ class CameraManager: NSObject, ObservableObject {
             if connection.isVideoStabilizationSupported {
                 connection.preferredVideoStabilizationMode = .auto
             }
-            if connection.isVideoOrientationSupported {
+            if #available(iOS 17.0, *) {
+                // Portrait = 90° rotation (modern API; legacy API deprecated in iOS 17)
+                if connection.isVideoRotationAngleSupported(90) {
+                    connection.videoRotationAngle = 90
+                }
+            } else if connection.isVideoOrientationSupported {
                 connection.videoOrientation = .portrait
             }
         }
 
         captureSession.commitConfiguration()
-
-        // Create preview layer
-        DispatchQueue.main.async {
-            self.previewLayer = AVCaptureVideoPreviewLayer(session: self.captureSession)
-            self.previewLayer?.videoGravity = .resizeAspectFill
-        }
 
         print("✅ Camera configured successfully")
     }
@@ -132,16 +259,50 @@ class CameraManager: NSObject, ObservableObject {
                 device.whiteBalanceMode = .continuousAutoWhiteBalance
             }
 
-            // Set frame rate to 60fps if supported
-            if let range = device.activeFormat.videoSupportedFrameRateRanges.first,
-               range.maxFrameRate >= 60 {
-                device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 60)
-                device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 60)
+            // Target 60 FPS, clamped to what the active format actually supports.
+            // (Setting an unsupported duration raises an uncaught ObjC exception.)
+            if let clamped = clampedFrameRate(60, on: device) {
+                let timescale = Int32(clamped.rounded())
+                device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: timescale)
+                device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: timescale)
             }
 
             device.unlockForConfiguration()
         } catch {
             print("❌ Failed to configure camera settings: \(error)")
+        }
+    }
+
+    /// Chooses a 60 FPS-capable format (prefer 1080p, then any ≥1080p, else the
+    /// highest-resolution 60fps format). Falls back silently to the current
+    /// format when no 60fps format exists (older devices).
+    private func selectBestFormat(for device: AVCaptureDevice) {
+        func dims(_ f: AVCaptureDevice.Format) -> (width: Int32, height: Int32) {
+            let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            return (d.width, d.height)
+        }
+
+        let candidates = device.formats.filter { format in
+            format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 60 }
+        }
+        guard !candidates.isEmpty else { return }
+
+        let preferred =
+            candidates.first(where: { dims($0) == (1920, 1080) })
+            ?? candidates.first(where: { dims($0).width * dims($0).height >= 1920 * 1080 })
+            ?? candidates.max(by: {
+                dims($0).width * dims($0).height < dims($1).width * dims($1).height
+            })
+        guard let preferred = preferred else { return }
+
+        do {
+            try device.lockForConfiguration()
+            device.activeFormat = preferred
+            device.unlockForConfiguration()
+            let d = dims(preferred)
+            print("🎥 Selected format \(d.width)x\(d.height) @ up to 60 FPS")
+        } catch {
+            print("❌ Failed to select camera format: \(error)")
         }
     }
 
@@ -178,6 +339,8 @@ class CameraManager: NSObject, ObservableObject {
     // MARK: - Metal Texture Creation
 
     private func createMetalTexture(from pixelBuffer: CVPixelBuffer) -> MTLTexture? {
+        guard ensureTextureCache() else { return nil }
+
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
 
@@ -238,12 +401,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         // Create Metal texture from pixel buffer
         let texture = createMetalTexture(from: pixelBuffer)
 
-        // Update current texture on main thread
-        DispatchQueue.main.async {
-            self.currentTexture = texture
-        }
-
-        // Notify frame capture
+        // Notify frame capture (filtering happens here, off the main thread)
         onFrameCaptured?(pixelBuffer, texture)
 
         let frameTime = CFAbsoluteTimeGetCurrent() - startTime
